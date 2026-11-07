@@ -1,14 +1,22 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+use diesel_async::{
+    pooled_connection::{bb8::Pool, AsyncDieselConnectionManager},
+    AsyncPgConnection,
+};
+pub mod models;
+pub mod queries;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+mod schema;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
+pub type PgPool = Pool<AsyncPgConnection>;
+
+pub async fn create_pool(
+    database_url: &str,
+    max_connections: u32,
+) -> Result<PgPool, Box<dyn std::error::Error + Send + Sync>> {
+    let manager = AsyncDieselConnectionManager::<AsyncPgConnection>::new(database_url);
+
+    Ok(PgPool::builder()
+        .max_size(max_connections)
+        .build(manager)
+        .await?)
 }
