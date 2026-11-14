@@ -1,4 +1,6 @@
+use crate::models::voice_sessions::VoiceSessionStatus;
 use crate::{models::voice_sessions::VoiceChannel, schema::voice_sessions::dsl::*, PgPool};
+use diesel::sql_types::{Nullable, Timestamptz};
 use diesel::ExpressionMethods;
 use diesel::QueryDsl;
 use diesel_async::RunQueryDsl;
@@ -45,4 +47,53 @@ pub async fn twilio_session_matches(
         .await?;
 
     Ok(matches)
+}
+
+pub async fn update_session_status(
+    db: &PgPool,
+    session_id: Uuid,
+    new_status: VoiceSessionStatus,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let mut conn = db.get().await?;
+    let session = voice_sessions.filter(id.eq(session_id));
+    let updated = match new_status {
+        VoiceSessionStatus::Active => {
+            diesel::update(session.filter(status.eq(VoiceSessionStatus::Pending)))
+                .set((
+                    status.eq(new_status),
+                    started_at.eq(diesel::dsl::sql::<Nullable<Timestamptz>>(
+                        "COALESCE(started_at, CURRENT_TIMESTAMP)",
+                    )),
+                ))
+                .execute(&mut *conn)
+                .await?
+        }
+        VoiceSessionStatus::Ended | VoiceSessionStatus::Failed => {
+            diesel::update(session.filter(status.eq_any([
+                VoiceSessionStatus::Pending,
+                VoiceSessionStatus::Active,
+                new_status,
+            ])))
+            .set((
+                status.eq(new_status),
+                ended_at.eq(diesel::dsl::sql::<Nullable<Timestamptz>>(
+                    "COALESCE(ended_at, CURRENT_TIMESTAMP)",
+                )),
+            ))
+            .execute(&mut *conn)
+            .await?
+        }
+        VoiceSessionStatus::Pending => {
+            diesel::update(session.filter(status.eq(VoiceSessionStatus::Pending)))
+                .set(status.eq(new_status))
+                .execute(&mut *conn)
+                .await?
+        }
+    };
+
+    if updated == 0 {
+        return Err(diesel::result::Error::NotFound.into());
+    }
+
+    Ok(())
 }
