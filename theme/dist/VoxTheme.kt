@@ -5,7 +5,7 @@ import androidx.compose.ui.unit.dp
 
 object VoxColors {
     val Background = Color(0xFF040506)
-    val Surface = Color(0xFF07080A)
+    val Surface = Color(0xFF0B0C0E)
     val SurfaceRaised = Color(0xFF111214)
     val SurfaceAccent = Color(0xFF1B1C1E)
     val Panel = Color(0xFF1C1D20)
