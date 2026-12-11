@@ -84,11 +84,7 @@ pub fn request_hash(request: &AnalysisRequest) -> String {
     hash(serde_json::to_vec(request).expect("Plain meeting fields serialize"))
 }
 fn check(ok: bool, message: &str) -> Result<(), String> {
-    if ok {
-        Ok(())
-    } else {
-        Err(message.into())
-    }
+    if ok { Ok(()) } else { Err(message.into()) }
 }
 fn text_ok(text: &str, max: usize) -> bool {
     !text.trim().is_empty()
