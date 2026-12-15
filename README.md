@@ -1,13 +1,20 @@
 # Vox Shared
 
-A small Rust crate for types that would otherwise end up copy-pasted (and drifting) across [vox-core](https://github.com/vox-suite/vox-core) and [vox-desktop](https://github.com/vox-suite/vox-desktop).
+Vox Shared keeps behavior and design consistent across the product. The Rust workspace shares domain types such as SMS classifications and meeting data between clients and services. It also contains `vox-db`, the Postgres helper used by [Bridge](https://github.com/vox-suite/vox-bridge), and the [theme source](theme/README.md) used across Desktop, Web, and Android.
 
-Right now it holds one thing: `sms`, the SMS-classification taxonomy and result shape used by both vox-core's cloud extractor and vox-desktop's on-device one, so they can't silently disagree on categories.
+## Get started from source
 
-## Adding to it
+Install Rust and Cargo, then run the workspace checks from the repository root:
 
-Add a module here only for something that's *already* duplicated verbatim in two places in the Vox codebases — not speculatively. If you're not sure, it probably doesn't belong here yet.
+```sh
+cargo check --locked --workspace
+cargo test --locked --workspace
+```
 
-## Theme
+For UI work, edit [`theme/tokens.json`](theme/tokens.json) and run the generator with Node.js from a checkout alongside the Vox app repositories:
 
-`theme/` holds the dark design tokens shared by web, desktop and Android. Edit `theme/tokens.json`, run `node theme/build.mjs`, and copy from `theme/dist/` (`vox-theme.css` for web and desktop, `VoxTheme.kt` for Android).
+```sh
+node theme/build.mjs
+```
+
+The generated light and dark tokens feed the web and desktop stylesheets and the Android Compose theme. See [the theme README](theme/README.md) for output paths and app integration. Share definitions here when they already have multiple consumers, and check the affected apps when changing a common contract.
