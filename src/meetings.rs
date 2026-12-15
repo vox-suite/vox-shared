@@ -2,6 +2,9 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
+
+const MAX_TRANSCRIPT_BYTES: usize = 800_000;
+
 #[cfg_attr(feature = "schema", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -133,8 +136,8 @@ pub fn validate_request(input: &AnalysisRequest) -> Result<(), String> {
         bytes += segment.text.len() + segment.id.len();
     }
     check(
-        bytes <= 100_000,
-        "Transcript exceeds the current summary limit; export it for processing in smaller parts",
+        bytes <= MAX_TRANSCRIPT_BYTES,
+        "Transcript text and segment IDs exceed the 800 KB summary limit",
     )?;
     check(
         input.transcript_hash == transcript_hash(&input.segments),
@@ -295,6 +298,49 @@ mod tests {
 #[cfg(test)]
 mod limits_tests {
     use super::*;
+
+    #[test]
+    fn summary_accepts_up_to_800_kb_of_utf8_text_and_segment_ids() {
+        let segments = (0..40)
+            .map(|index| {
+                let id = format!("mic:{index:02}");
+                let text = "é".repeat((20_000 - id.len()) / 2);
+                TranscriptSegment {
+                    id,
+                    source: AudioSource::Mic,
+                    start_ms: index * 1000,
+                    end_ms: (index + 1) * 1000,
+                    text,
+                }
+            })
+            .collect::<Vec<_>>();
+        let mut request = AnalysisRequest {
+            schema_version: 1,
+            meeting_id: "00000000-0000-4000-8000-000000000001".into(),
+            transcript_hash: transcript_hash(&segments),
+            started_at: "2026-10-28T12:00:00Z".into(),
+            timezone: "UTC".into(),
+            my_names: vec![],
+            segments,
+        };
+        assert_eq!(
+            request
+                .segments
+                .iter()
+                .map(|segment| segment.id.len() + segment.text.len())
+                .sum::<usize>(),
+            MAX_TRANSCRIPT_BYTES
+        );
+        assert!(validate_request(&request).is_ok());
+
+        request.segments[0].text.push('a');
+        request.transcript_hash = transcript_hash(&request.segments);
+        assert_eq!(
+            validate_request(&request).unwrap_err(),
+            "Transcript text and segment IDs exceed the 800 KB summary limit"
+        );
+    }
+
     #[test]
     fn parser_rejects_audio_fields_and_deadlines_without_timezone() {
         let request = serde_json::from_value::<AnalysisRequest>(
